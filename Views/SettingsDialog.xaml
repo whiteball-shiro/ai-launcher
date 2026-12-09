@@ -1,0 +1,93 @@
+<Window x:Class="AILauncher.Views.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="设置" Icon="/AILauncher;component/Launcher.ico"
+        Width="420"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        FontFamily="Microsoft YaHei UI, Segoe UI, sans-serif">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="34"
+                            ResizeBorderThickness="0"
+                            CornerRadius="0"
+                            GlassFrameThickness="0" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Grid x:Name="DialogSurface" Background="#FFFFFF">
+        <Grid Margin="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="34" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Title Bar -->
+            <Grid Grid.Row="0" Background="#FFFFFF">
+                <TextBlock Text="设置" Foreground="#34455B" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0" />
+                <Button HorizontalAlignment="Right"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Style="{StaticResource WindowCloseButtonStyle}"
+                        Width="38"
+                        Height="34"
+                        Content="✕"
+                        Click="CancelButton_Click" />
+            </Grid>
+
+            <!-- Body -->
+            <Grid Grid.Row="1" Margin="22,18,22,22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="#F7F9FC" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="6" Padding="18,16">
+                    <StackPanel>
+                        <TextBlock Text="点击关闭按钮时" Foreground="#243247" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,14" />
+
+                        <RadioButton x:Name="MinimizeToTrayRadio"
+                                     GroupName="CloseBehaviorGroup"
+                                     Foreground="#243247"
+                                     FontSize="13"
+                                     Margin="0,0,0,12"
+                                     VerticalContentAlignment="Center"
+                                     Cursor="Hand">
+                            <TextBlock Text="最小化到系统托盘" Foreground="#243247" />
+                        </RadioButton>
+
+                        <RadioButton x:Name="DirectExitRadio"
+                                     GroupName="CloseBehaviorGroup"
+                                     Foreground="#243247"
+                                     FontSize="13"
+                                     VerticalContentAlignment="Center"
+                                     Cursor="Hand">
+                            <TextBlock Text="直接关闭程序" Foreground="#243247" />
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="取消" Width="88" Margin="0,0,10,0" Click="CancelButton_Click" />
+                    <Button Content="保存" Width="96" Height="34" Background="#0369A1" Foreground="#FFFFFF" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand" Click="SaveButton_Click">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="b" Property="Background" Value="#075985" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+        <Border x:Name="WindowOutline" Style="{StaticResource WindowOutlineStyle}" />
+    </Grid>
+</Window>

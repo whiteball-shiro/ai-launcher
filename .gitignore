@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pdb
+config.json
+config.json.*.tmp
+*.local.json
+*.log
+logs/
+publish/
+dist/
+artifacts/
+*.lnk
