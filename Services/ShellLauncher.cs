@@ -468,56 +468,6 @@ namespace AILauncher.Services
             }
         }
 
-        public static Dictionary<string, string> GetRegisteredAppNames()
-        {
-            Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                Type shellType = Type.GetTypeFromProgID("Shell.Application");
-                if (shellType != null)
-                {
-                    dynamic shell = Activator.CreateInstance(shellType);
-                    try
-                    {
-                        dynamic folder = shell.NameSpace("shell:AppsFolder");
-                        if (folder != null)
-                        {
-                            dynamic items = folder.Items();
-                            foreach (dynamic item in items)
-                            {
-                                try
-                                {
-                                    string name = item.Name as string;
-                                    string path = item.Path as string;
-                                    if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(path))
-                                    {
-                                        if (!map.ContainsKey(path.Trim()))
-                                        {
-                                            map[path.Trim()] = name.Trim();
-                                        }
-                                    }
-                                }
-                                catch
-                                {
-                                }
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        if (shell != null && Marshal.IsComObject(shell))
-                        {
-                            Marshal.ReleaseComObject(shell);
-                        }
-                    }
-                }
-            }
-            catch
-            {
-            }
-            return map;
-        }
-
         private static readonly string[] AiClientKeywords =
         {
             "gpt", "openai", "codex", "claude", "anthropic", "gemini", "antigravity",

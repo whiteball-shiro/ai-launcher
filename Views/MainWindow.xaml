@@ -364,9 +364,25 @@
                     </Grid>
                 </Border>
 
+                <TextBlock Grid.Column="1" Text="点击左下角的 ＋ 添加应用"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="#53647A" FontSize="14">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasItems, ElementName=AppListBox}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
                 <!-- Right Main Panel -->
                 <Border Grid.Column="1" Background="Transparent" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0">
-                    <Grid x:Name="DetailPanel" Margin="28,24,28,24">
+                    <Grid x:Name="DetailPanel" Margin="28,24,28,24"
+                          Visibility="{Binding HasItems, ElementName=AppListBox, Converter={StaticResource BoolToVis}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
