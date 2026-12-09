@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -122,6 +123,63 @@ namespace AILauncher.Services
             }
         }
 
+        internal static async Task<string> RecallClientWindowAsync(AppEntry entry)
+        {
+            IntPtr hiddenWindow;
+            using (Process process = FindClientWindow(entry, out hiddenWindow))
+            {
+                if (process == null)
+                    return "客户端窗口已关闭或暂时无法找到。";
+
+                // A registered client can restore its own window and input state on activation.
+                if (entry.LaunchType == LaunchType.AppUserModelId)
+                {
+                    string error;
+                    return ActivateAppUserModelId(entry.Target.Trim(), out error) ? null : error;
+                }
+
+                IntPtr window = hiddenWindow != IntPtr.Zero ? hiddenWindow : process.MainWindowHandle;
+                uint processId;
+                GetWindowThreadProcessId(window, out processId);
+                if (window == IntPtr.Zero || processId != process.Id)
+                    return "客户端窗口已关闭或暂时无法找到。";
+
+                if (!IsWindowEnabled(window))
+                {
+                    IntPtr popup = GetLastActivePopup(window);
+                    GetWindowThreadProcessId(popup, out processId);
+                    if (popup == window || processId != process.Id ||
+                        !IsWindowVisible(popup) || !IsWindowEnabled(popup))
+                        return "客户端窗口暂时无法接收输入，请检查是否有未关闭的对话框。";
+
+                    window = popup;
+                }
+
+                const int show = 5;
+                const int restore = 9;
+                if (IsIconic(window))
+                    ShowWindowAsync(window, restore);
+                else if (!IsWindowVisible(window))
+                    ShowWindowAsync(window, show);
+
+                for (int attempt = 0; attempt < 6; attempt++)
+                {
+                    GetWindowThreadProcessId(window, out processId);
+                    if (processId != process.Id)
+                        return "客户端窗口已关闭或暂时无法找到。";
+
+                    if (IsWindowVisible(window) && IsWindowEnabled(window) &&
+                        !IsIconic(window) && SetForegroundWindow(window))
+                        return null;
+
+                    if (attempt < 5)
+                        await Task.Delay(50);
+                }
+
+                return "无法将客户端窗口带到前台，请尝试从该客户端的托盘图标打开。";
+            }
+        }
+
         internal static void TerminateClient(AppEntry entry, Process process)
         {
             using (Process current = Process.GetCurrentProcess())
@@ -171,12 +229,14 @@ namespace AILauncher.Services
         {
             const uint owner = 4;
             const int extendedStyle = -20;
-            const int toolWindow = 0x80;
-            // An Electron renderer or a hidden notification helper is not a restorable main window.
-            return !IsWindowVisible(window) &&
-                GetWindow(window, owner) == IntPtr.Zero &&
-                GetWindowTextLength(window) > 0 &&
-                (GetWindowLong(window, extendedStyle) & toolWindow) == 0;
+            const int nonInteractiveStyles = 0x80 | 0x08000000; // WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+            if (IsWindowVisible(window) || GetWindow(window, owner) != IntPtr.Zero ||
+                GetWindowTextLength(window) == 0 || (GetWindowLong(window, extendedStyle) & nonInteractiveStyles) != 0)
+                return false;
+
+            var className = new StringBuilder(64);
+            GetClassName(window, className, className.Capacity);
+            return !string.Equals(className.ToString(), "OleDdeWndClass", StringComparison.Ordinal);
         }
 
         private delegate bool EnumWindowCallback(IntPtr window, IntPtr state);
@@ -189,6 +249,24 @@ namespace AILauncher.Services
 
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowEnabled(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetLastActivePopup(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindowAsync(IntPtr window, int command);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr window);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr window, StringBuilder className, int maxCount);
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetWindow(IntPtr window, uint command);

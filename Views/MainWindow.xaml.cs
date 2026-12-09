@@ -32,6 +32,7 @@ namespace AILauncher.Views
         private AppEntry _pendingEntry;
         private DateTime _pendingUntil;
         private Process _closingProcess;
+        private bool _recallVisible;
         private const int ExtendedWindowStyle = -20;
         private const int NoActivateStyle = 0x08000000;
         private const int AppWindowStyle = 0x40000;
@@ -65,6 +66,7 @@ namespace AILauncher.Views
 
             LoadConfiguration();
             RefreshClientState();
+            Loaded += delegate { RefreshClientState(); };
             _clientTimer.Tick += delegate { RefreshClientState(); };
             _clientTimer.Start();
             Closed += delegate
@@ -356,6 +358,57 @@ namespace AILauncher.Views
             LaunchSelectedEntry();
         }
 
+        private async void RecallButton_Click(object sender, RoutedEventArgs e)
+        {
+            AppEntry selected = AppListBox.SelectedItem as AppEntry;
+            if (selected == null || _pendingEntry == selected)
+                return;
+
+            string error = await ShellLauncher.RecallClientWindowAsync(selected);
+            selected.ErrorMessage = error;
+            RefreshClientState();
+        }
+
+        private void SetRecallVisible(bool visible)
+        {
+            if (_recallVisible == visible || (visible && !IsLoaded))
+                return;
+
+            _recallVisible = visible;
+            RecallButton.IsEnabled = visible;
+            if (visible)
+                RecallButton.Visibility = Visibility.Visible;
+
+            double from = RecallScale.ScaleX;
+            double to = visible ? 1 : 0;
+            var scaleX = System.Windows.Media.ScaleTransform.ScaleXProperty;
+            var scaleY = System.Windows.Media.ScaleTransform.ScaleYProperty;
+            RecallScale.ScaleX = to;
+            RecallScale.ScaleY = to;
+
+            if (!SystemParameters.ClientAreaAnimation || from == to)
+            {
+                RecallScale.BeginAnimation(scaleX, null);
+                RecallScale.BeginAnimation(scaleY, null);
+                if (!visible)
+                    RecallButton.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var animation = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(180 * Math.Abs(to - from)))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            RecallScale.BeginAnimation(scaleY, animation);
+            animation.Completed += delegate
+            {
+                if (!_recallVisible)
+                    RecallButton.Visibility = Visibility.Collapsed;
+            };
+            RecallScale.BeginAnimation(scaleX, animation);
+        }
+
         private void ClearPendingAction()
         {
             _pendingEntry = null;
@@ -394,6 +447,7 @@ namespace AILauncher.Views
                     pending = false;
                 }
 
+                SetRecallVisible(running != null && !pending);
                 LaunchButton.IsEnabled = selected != null && _pendingEntry == null;
                 if (pending)
                 {
