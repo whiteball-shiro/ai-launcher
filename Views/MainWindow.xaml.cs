@@ -440,7 +440,8 @@ namespace AILauncher.Views
             using (Process running = ShellLauncher.FindClientWindow(selected, out hiddenWindow))
             {
                 bool pending = selected != null && selected == _pendingEntry;
-                if (pending && running != null && _closingProcess == null && hiddenWindow == IntPtr.Zero)
+                if (pending && running != null && _closingProcess == null &&
+                    hiddenWindow == IntPtr.Zero && running.MainWindowHandle != IntPtr.Zero)
                 {
                     selected.StatusMessage = null;
                     ClearPendingAction();

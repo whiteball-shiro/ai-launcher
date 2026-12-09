@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
@@ -96,7 +98,7 @@ namespace AILauncher.Services
                 }
 
                 if (possibleHidden.Count == 0)
-                    return null;
+                    return FindGeminiTrayProcess(entry);
 
                 IntPtr foundWindow = IntPtr.Zero;
                 EnumWindows(delegate(IntPtr window, IntPtr unused)
@@ -113,6 +115,8 @@ namespace AILauncher.Services
                 }, IntPtr.Zero);
 
                 hiddenWindow = foundWindow;
+                if (match == null)
+                    match = FindWindowlessTrayProcess(entry, possibleHidden) ?? FindGeminiTrayProcess(entry);
                 return match;
             }
             finally
@@ -121,6 +125,118 @@ namespace AILauncher.Services
                     if (process != match)
                         process.Dispose();
             }
+        }
+
+        private static Process FindGeminiTrayProcess(AppEntry entry)
+        {
+            string appId = GetTrayActivationId(entry);
+            if (!string.Equals(appId, "com.google.gemini.windows", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            string executable = GetRegisteredDesktopExecutable(appId);
+            if (executable == null)
+                return null;
+
+            Process match = null;
+            Process[] candidates = Process.GetProcessesByName("GeminiAppLauncher");
+            try
+            {
+                foreach (Process candidate in candidates)
+                {
+                    try
+                    {
+                        if (candidate.SessionId == CurrentSessionId &&
+                            IsGeminiTrayExecutable(executable, candidate.MainModule.FileName) &&
+                            (match == null || candidate.StartTime < match.StartTime))
+                            match = candidate;
+                    }
+                    catch (InvalidOperationException) { }
+                    catch (System.ComponentModel.Win32Exception) { }
+                }
+                return match;
+            }
+            finally
+            {
+                foreach (Process candidate in candidates)
+                    if (candidate != match)
+                        candidate.Dispose();
+            }
+        }
+
+        private static bool IsGeminiTrayExecutable(string registeredPath, string imagePath)
+        {
+            if (!string.Equals(Path.GetFileName(imagePath), "GeminiAppLauncher.exe", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string installDirectory = Path.GetDirectoryName(registeredPath);
+            string imageDirectory = Path.GetDirectoryName(imagePath);
+            return string.Equals(imageDirectory, installDirectory, StringComparison.OrdinalIgnoreCase) ||
+                (Path.GetFileName(imageDirectory).StartsWith("app-", StringComparison.OrdinalIgnoreCase) &&
+                 string.Equals(Path.GetDirectoryName(imageDirectory), installDirectory, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static Process FindWindowlessTrayProcess(AppEntry entry, Dictionary<uint, Process> candidates)
+        {
+            string appId = GetTrayActivationId(entry);
+            string path = appId == null ? null : GetRegisteredDesktopExecutable(appId);
+            return path == null ? null : FindWindowlessMainProcess(path, candidates);
+        }
+
+        private static string GetTrayActivationId(AppEntry entry)
+        {
+            // These single-instance clients can retain their tray process without a main window.
+            const string gemini = "com.google.gemini.windows";
+            const string antigravity = "electron.app.Antigravity";
+            string target = entry.Target.Trim();
+            if (entry.LaunchType == LaunchType.AppUserModelId)
+                return string.Equals(target, gemini, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(target, antigravity, StringComparison.OrdinalIgnoreCase) ? target : null;
+
+            string name = Path.GetFileNameWithoutExtension(target);
+            string appId = string.Equals(name, "Gemini", StringComparison.OrdinalIgnoreCase) ? gemini :
+                string.Equals(name, "Antigravity", StringComparison.OrdinalIgnoreCase) ? antigravity : null;
+            return appId != null && string.Equals(target, GetRegisteredDesktopExecutable(appId),
+                StringComparison.OrdinalIgnoreCase) ? appId : null;
+        }
+
+        private static Process FindWindowlessMainProcess(string path, Dictionary<uint, Process> candidates)
+        {
+            Process match = null;
+            try
+            {
+                var ids = new List<string>();
+                foreach (uint id in candidates.Keys)
+                    ids.Add("ProcessId = " + id);
+
+                using (var query = new ManagementObjectSearcher(
+                    "SELECT ProcessId, ExecutablePath, CommandLine FROM Win32_Process WHERE " + string.Join(" OR ", ids)))
+                using (var results = query.Get())
+                {
+                    foreach (ManagementObject result in results)
+                    {
+                        using (result)
+                        {
+                            string commandLine = result["CommandLine"] as string;
+                            if (!string.Equals(result["ExecutablePath"] as string, path, StringComparison.OrdinalIgnoreCase) ||
+                                string.IsNullOrEmpty(commandLine) || Regex.IsMatch(commandLine, @"\s""?--(?:type|import)(?:=|\s|""|$)"))
+                                continue;
+
+                            Process candidate;
+                            if (!candidates.TryGetValue((uint)result["ProcessId"], out candidate) || candidate.HasExited)
+                                continue;
+
+                            if (match != null)
+                                return null;
+                            match = candidate;
+                        }
+                    }
+                }
+            }
+            catch (ManagementException) { return null; }
+            catch (COMException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            catch (InvalidOperationException) { return null; }
+            return match;
         }
 
         internal static async Task<string> RecallClientWindowAsync(AppEntry entry)
@@ -132,10 +248,12 @@ namespace AILauncher.Services
                     return "客户端窗口已关闭或暂时无法找到。";
 
                 // A registered client can restore its own window and input state on activation.
-                if (entry.LaunchType == LaunchType.AppUserModelId)
+                string activationId = entry.LaunchType == LaunchType.AppUserModelId ? entry.Target.Trim() :
+                    hiddenWindow == IntPtr.Zero && process.MainWindowHandle == IntPtr.Zero ? GetTrayActivationId(entry) : null;
+                if (activationId != null)
                 {
                     string error;
-                    return ActivateAppUserModelId(entry.Target.Trim(), out error) ? null : error;
+                    return ActivateAppUserModelId(activationId, out error) ? null : error;
                 }
 
                 IntPtr window = hiddenWindow != IntPtr.Zero ? hiddenWindow : process.MainWindowHandle;
@@ -206,11 +324,22 @@ namespace AILauncher.Services
                 uint length = 32768;
                 var imagePath = new StringBuilder((int)length);
                 matches = path != null && QueryFullProcessImageName(handle, 0, imagePath, ref length) &&
-                    string.Equals(Path.GetFullPath(path), imagePath.ToString(), StringComparison.OrdinalIgnoreCase);
+                    (string.Equals(Path.GetFullPath(path), imagePath.ToString(), StringComparison.OrdinalIgnoreCase) ||
+                     (string.Equals(GetTrayActivationId(entry), "com.google.gemini.windows", StringComparison.OrdinalIgnoreCase) &&
+                      IsGeminiTrayExecutable(path, imagePath.ToString())));
             }
 
             if (!matches)
                 throw new InvalidOperationException("无法确认运行进程与此入口匹配。");
+
+            if (!string.Equals(process.ProcessName, "GeminiAppLauncher", StringComparison.OrdinalIgnoreCase))
+            {
+                using (Process tray = FindGeminiTrayProcess(entry))
+                {
+                    if (tray != null)
+                        TerminateClient(entry, tray);
+                }
+            }
 
             if (!TerminateProcess(handle, 1))
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
