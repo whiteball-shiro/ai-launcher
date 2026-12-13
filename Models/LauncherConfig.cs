@@ -12,6 +12,14 @@ namespace AILauncher.Models
         private string _selectedAppId;
         private string _closeBehavior;
         private List<AppEntry> _entries;
+        private WorkbenchSettings _workbench;
+
+        [DataMember]
+        public WorkbenchSettings Workbench
+        {
+            get { return _workbench ?? (_workbench = new WorkbenchSettings()); }
+            set { _workbench = value; }
+        }
 
         public LauncherConfig()
         {
@@ -41,7 +49,7 @@ namespace AILauncher.Models
         [DataMember]
         public List<AppEntry> Entries
         {
-            get { return _entries; }
+            get { return _entries ?? (_entries = new List<AppEntry>()); }
             set { _entries = value ?? new List<AppEntry>(); }
         }
     }

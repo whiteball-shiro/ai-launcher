@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,12 +28,11 @@ namespace AILauncher.Views
 
         public AppEntry ResultEntry { get; private set; }
 
-        public EntryEditorDialog(AppEntry entryToEdit)
-            : this(entryToEdit, false)
-        {
-        }
+        private readonly IList<AppEntry> _existing;
+        private bool _explicitKind;
+        private bool _closed;
 
-        public EntryEditorDialog(AppEntry entryToEdit, bool focusTarget)
+        public EntryEditorDialog(AppEntry entryToEdit, string initialPath, IList<AppEntry> existing)
         {
             InitializeComponent();
             DialogSurface.SizeChanged += delegate(object sender, SizeChangedEventArgs e)
@@ -42,25 +43,38 @@ namespace AILauncher.Views
             };
 
             _originalEntry = entryToEdit;
+            _existing = existing;
+            var work = SystemParameters.WorkArea;
+            MinHeight = Math.Min(MinHeight, work.Height);
+            MinWidth = Math.Min(MinWidth, work.Width);
+            Height = Math.Min(Height, work.Height);
+            Width = Math.Min(Width, work.Width);
+            if (Width > 0 && Width < 680)
+                DialogSurface.LayoutTransform = new ScaleTransform(Width / 680, Width / 680);
+            Closed += delegate { _closed = true; };
             if (entryToEdit != null)
             {
-                Title = focusTarget ? "重新绑定" : "编辑";
+                Title = "编辑应用与入口";
+                Endpoint.Text = entryToEdit.LocalEndpoint ?? "";
+                Model.Text = entryToEdit.LocalModel ?? "";
+                SetKind(entryToEdit.IsAi);
+                _explicitKind = true;
                 NameBox.Text = entryToEdit.Name ?? string.Empty;
                 SetSource(entryToEdit.LaunchType, entryToEdit.Target);
             }
 
             AccentColorBox.Text = entryToEdit == null || string.IsNullOrWhiteSpace(entryToEdit.AccentColor)
                 ? "#38BDF8" : entryToEdit.AccentColor;
-            ScanCandidates();
-
-            if (focusTarget)
-                Loaded += delegate { SearchBox.Focus(); };
+            if (initialPath != null) ChooseLocalFile(initialPath);
+            Loaded += delegate { ScanCandidates(); if (initialPath == null && entryToEdit == null) SearchBox.Focus(); };
         }
 
         private void SetSource(LaunchType type, string target)
         {
             _launchType = type;
             _target = target;
+            TargetLabel.Text = target ?? "";
+            if (!_explicitKind) SetKind(EntryRules.IsAiClient("", target, type));
             ValidationText.Text = string.Empty;
         }
 
@@ -78,6 +92,7 @@ namespace AILauncher.Views
             List<StartMenuAppCandidate> filtered = new List<StartMenuAppCandidate>();
             foreach (StartMenuAppCandidate c in _allCandidates)
             {
+                if (OnlyAi.IsChecked == true && !EntryRules.IsAiClient(c.Name, c.Target, c.LaunchType)) continue;
                 if (string.IsNullOrEmpty(q) ||
                     (c.Name != null && c.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) ||
                     (c.Target != null && c.Target.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
@@ -86,12 +101,36 @@ namespace AILauncher.Views
                 }
             }
             StartMenuListBox.ItemsSource = filtered;
+            CandidateStatus.Text = filtered.Count == 0 ? "未找到应用，可手动浏览" : filtered.Count + " 个候选入口";
         }
 
-        private void ScanCandidates()
+        private void OnlyAi_Click(object sender, RoutedEventArgs e) { RefreshCandidateList(SearchBox.Text); }
+        private void SetKind(bool ai)
         {
-            _allCandidates = ShellLauncher.GetStartMenuAndRegisteredApps();
-            RefreshCandidateList(SearchBox.Text);
+            AsAi.IsChecked = ai;
+            AsOffice.IsChecked = !ai;
+            LocalSettings.Visibility = ai ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void Kind_Click(object sender, RoutedEventArgs e)
+        {
+            _explicitKind = true;
+            SetKind(AsAi.IsChecked == true);
+        }
+
+        private async void ScanCandidates()
+        {
+            RescanButton.IsEnabled = false;
+            CandidateStatus.Text = "正在查找应用…";
+            try
+            {
+                var result = await Task.Run(() => ShellLauncher.GetStartMenuAndRegisteredApps());
+                if (_closed) return;
+                _allCandidates = result;
+                RefreshCandidateList(SearchBox.Text);
+            }
+            catch (Exception) { CandidateStatus.Text = "未能扫描，可手动浏览"; }
+            finally { RescanButton.IsEnabled = true; }
         }
 
         private void RescanButton_Click(object sender, RoutedEventArgs e)
@@ -120,13 +159,14 @@ namespace AILauncher.Views
 
             SetSource(selected.LaunchType, selected.Target);
             SuggestName(selected.Name);
+            if (!_explicitKind) SetKind(EntryRules.IsAiClient(selected.Name, selected.Target, selected.LaunchType));
         }
 
         private void BrowseButton_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
-                CheckFileExists = true,
+                CheckFileExists = true, DereferenceLinks = false,
                 Filter = "应用程序与快捷方式 (*.exe;*.lnk)|*.exe;*.lnk|可执行程序 (*.exe)|*.exe|快捷方式 (*.lnk)|*.lnk"
             };
             if (DialogCorners.ShowSystemDialog(() => dialog.ShowDialog(this)) != true)
@@ -315,33 +355,42 @@ namespace AILauncher.Views
             AppEntry entry = _originalEntry != null ? _originalEntry.Clone() : new AppEntry();
             if (string.IsNullOrEmpty(entry.Id))
             {
-                entry.Id = "custom-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                entry.Id = "custom-" + Guid.NewGuid().ToString("N");
             }
             entry.Name = name;
             entry.LaunchType = _launchType;
             entry.Target = target;
             entry.AccentColor = colorText.StartsWith("#", StringComparison.Ordinal) ? colorText : "#" + colorText;
-            entry.GlyphText = BuildGlyph(name);
-
+            entry.GlyphText = EntryRules.Glyph(name);
+            entry.Category = AsAi.IsChecked == true ? AppEntry.Ai : AppEntry.Desktop;
+            string error;
+            if (!EntryRules.IsValidTarget(entry, out error)) { ValidationText.Text = error; return; }
+            entry.LocalEndpoint = entry.LocalModel = null;
+            if (entry.IsAi && (Endpoint.Text.Trim().Length > 0 || Model.Text.Trim().Length > 0))
+            {
+                Uri endpoint;
+                if (!LocalModelClient.TryEndpoint(Endpoint.Text, out endpoint) || string.IsNullOrWhiteSpace(Model.Text) ||
+                    Model.Text.Any(char.IsControl))
+                {
+                    ValidationText.Text = "请填写有效的本机地址和模型 ID，或将两项都留空。";
+                    Endpoint.Focus();
+                    return;
+                }
+                entry.LocalEndpoint = endpoint.AbsoluteUri;
+                entry.LocalModel = Model.Text.Trim();
+            }
+            if (_existing.Any(other => other.Id != entry.Id && EntryRules.IsDuplicate(other, entry)))
+            {
+                ValidationText.Text = "此入口已存在。若共用本机服务，请填写不同的显示名称和模型。";
+                return;
+            }
             ResultEntry = entry;
             DialogResult = true;
-            Close();
-        }
-
-        private static string BuildGlyph(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                return "AI";
-            }
-            string trimmed = name.Trim();
-            return trimmed.Length >= 2 ? trimmed.Substring(0, 2).ToUpperInvariant() : trimmed.ToUpperInvariant();
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
-            Close();
         }
     }
 }
