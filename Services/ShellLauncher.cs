@@ -2,11 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Management;
 using System.Runtime.InteropServices;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -31,395 +27,11 @@ namespace AILauncher.Services
 
     public static class ShellLauncher
     {
-        private static readonly Dictionary<string, string> ClientProcessNames =
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "OpenAI.Codex_2p2nqsd0c76g0!App", "ChatGPT" },
-                { "electron.app.DeepSeek Harness", "DeepSeek Harness" },
-                { "com.moonshot.kimichat", "Kimi" },
-                { "com.google.gemini.windows", "Gemini" },
-                { "electron.app.Antigravity", "Antigravity" }
-            };
-
-        public static bool CanTrackClient(AppEntry entry)
-        {
-            return entry.LaunchType == LaunchType.Executable ||
-                (entry.LaunchType == LaunchType.AppUserModelId &&
-                 ClientProcessNames.ContainsKey((entry.Target ?? string.Empty).Trim()));
-        }
-
-        public static Process FindClientWindow(AppEntry entry, out IntPtr hiddenWindow)
-        {
-            hiddenWindow = IntPtr.Zero;
-            if (entry == null || string.IsNullOrWhiteSpace(entry.Target))
-                return null;
-
-            string processName;
-            string expectedPath = null;
-            if (entry.LaunchType == LaunchType.AppUserModelId)
-            {
-                if (!ClientProcessNames.TryGetValue(entry.Target.Trim(), out processName))
-                    return null;
-            }
-            else if (entry.LaunchType == LaunchType.Executable)
-            {
-                expectedPath = entry.Target.Trim();
-                processName = Path.GetFileNameWithoutExtension(expectedPath);
-            }
-            else
-            {
-                return null;
-            }
-
-            Process match = null;
-            Process[] processes = Process.GetProcessesByName(processName);
-            var possibleHidden = new Dictionary<uint, Process>();
-            try
-            {
-                foreach (Process candidate in processes)
-                {
-                    try
-                    {
-                        if (candidate.SessionId != CurrentSessionId ||
-                            (expectedPath != null && !string.Equals(candidate.MainModule.FileName,
-                                expectedPath, StringComparison.OrdinalIgnoreCase)))
-                            continue;
-
-                        if (candidate.MainWindowHandle != IntPtr.Zero)
-                        {
-                            match = candidate;
-                            return match;
-                        }
-
-                        possibleHidden.Add((uint)candidate.Id, candidate);
-                    }
-                    catch (InvalidOperationException) { }
-                    catch (System.ComponentModel.Win32Exception) { }
-                }
-
-                if (possibleHidden.Count == 0)
-                    return FindGeminiTrayProcess(entry);
-
-                IntPtr foundWindow = IntPtr.Zero;
-                EnumWindows(delegate(IntPtr window, IntPtr unused)
-                {
-                    uint processId;
-                    GetWindowThreadProcessId(window, out processId);
-                    Process candidate;
-                    if (!possibleHidden.TryGetValue(processId, out candidate) || !IsHiddenClientWindow(window))
-                        return true;
-
-                    match = candidate;
-                    foundWindow = window;
-                    return false;
-                }, IntPtr.Zero);
-
-                hiddenWindow = foundWindow;
-                if (match == null)
-                    match = FindWindowlessTrayProcess(entry, possibleHidden) ?? FindGeminiTrayProcess(entry);
-                return match;
-            }
-            finally
-            {
-                foreach (Process process in processes)
-                    if (process != match)
-                        process.Dispose();
-            }
-        }
-
-        private static Process FindGeminiTrayProcess(AppEntry entry)
-        {
-            string appId = GetTrayActivationId(entry);
-            if (!string.Equals(appId, "com.google.gemini.windows", StringComparison.OrdinalIgnoreCase))
-                return null;
-
-            string executable = GetRegisteredDesktopExecutable(appId);
-            if (executable == null)
-                return null;
-
-            Process match = null;
-            Process[] candidates = Process.GetProcessesByName("GeminiAppLauncher");
-            try
-            {
-                foreach (Process candidate in candidates)
-                {
-                    try
-                    {
-                        if (candidate.SessionId == CurrentSessionId &&
-                            IsGeminiTrayExecutable(executable, candidate.MainModule.FileName) &&
-                            (match == null || candidate.StartTime < match.StartTime))
-                            match = candidate;
-                    }
-                    catch (InvalidOperationException) { }
-                    catch (System.ComponentModel.Win32Exception) { }
-                }
-                return match;
-            }
-            finally
-            {
-                foreach (Process candidate in candidates)
-                    if (candidate != match)
-                        candidate.Dispose();
-            }
-        }
-
-        private static bool IsGeminiTrayExecutable(string registeredPath, string imagePath)
-        {
-            if (!string.Equals(Path.GetFileName(imagePath), "GeminiAppLauncher.exe", StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            string installDirectory = Path.GetDirectoryName(registeredPath);
-            string imageDirectory = Path.GetDirectoryName(imagePath);
-            return string.Equals(imageDirectory, installDirectory, StringComparison.OrdinalIgnoreCase) ||
-                (Path.GetFileName(imageDirectory).StartsWith("app-", StringComparison.OrdinalIgnoreCase) &&
-                 string.Equals(Path.GetDirectoryName(imageDirectory), installDirectory, StringComparison.OrdinalIgnoreCase));
-        }
-
-        private static Process FindWindowlessTrayProcess(AppEntry entry, Dictionary<uint, Process> candidates)
-        {
-            string appId = GetTrayActivationId(entry);
-            string path = appId == null ? null : GetRegisteredDesktopExecutable(appId);
-            return path == null ? null : FindWindowlessMainProcess(path, candidates);
-        }
-
-        private static string GetTrayActivationId(AppEntry entry)
-        {
-            // These single-instance clients can retain their tray process without a main window.
-            const string gemini = "com.google.gemini.windows";
-            const string antigravity = "electron.app.Antigravity";
-            string target = entry.Target.Trim();
-            if (entry.LaunchType == LaunchType.AppUserModelId)
-                return string.Equals(target, gemini, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(target, antigravity, StringComparison.OrdinalIgnoreCase) ? target : null;
-
-            string name = Path.GetFileNameWithoutExtension(target);
-            string appId = string.Equals(name, "Gemini", StringComparison.OrdinalIgnoreCase) ? gemini :
-                string.Equals(name, "Antigravity", StringComparison.OrdinalIgnoreCase) ? antigravity : null;
-            return appId != null && string.Equals(target, GetRegisteredDesktopExecutable(appId),
-                StringComparison.OrdinalIgnoreCase) ? appId : null;
-        }
-
-        private static Process FindWindowlessMainProcess(string path, Dictionary<uint, Process> candidates)
-        {
-            Process match = null;
-            try
-            {
-                var ids = new List<string>();
-                foreach (uint id in candidates.Keys)
-                    ids.Add("ProcessId = " + id);
-
-                using (var query = new ManagementObjectSearcher(
-                    "SELECT ProcessId, ExecutablePath, CommandLine FROM Win32_Process WHERE " + string.Join(" OR ", ids)))
-                using (var results = query.Get())
-                {
-                    foreach (ManagementObject result in results)
-                    {
-                        using (result)
-                        {
-                            string commandLine = result["CommandLine"] as string;
-                            if (!string.Equals(result["ExecutablePath"] as string, path, StringComparison.OrdinalIgnoreCase) ||
-                                string.IsNullOrEmpty(commandLine) || Regex.IsMatch(commandLine, @"\s""?--(?:type|import)(?:=|\s|""|$)"))
-                                continue;
-
-                            Process candidate;
-                            if (!candidates.TryGetValue((uint)result["ProcessId"], out candidate) || candidate.HasExited)
-                                continue;
-
-                            if (match != null)
-                                return null;
-                            match = candidate;
-                        }
-                    }
-                }
-            }
-            catch (ManagementException) { return null; }
-            catch (COMException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-            catch (InvalidOperationException) { return null; }
-            return match;
-        }
-
-        internal static async Task<string> RecallClientWindowAsync(AppEntry entry)
-        {
-            IntPtr hiddenWindow;
-            using (Process process = FindClientWindow(entry, out hiddenWindow))
-            {
-                if (process == null)
-                    return "客户端窗口已关闭或暂时无法找到。";
-
-                // A registered client can restore its own window and input state on activation.
-                string activationId = entry.LaunchType == LaunchType.AppUserModelId ? entry.Target.Trim() :
-                    hiddenWindow == IntPtr.Zero && process.MainWindowHandle == IntPtr.Zero ? GetTrayActivationId(entry) : null;
-                if (activationId != null)
-                {
-                    string error;
-                    return ActivateAppUserModelId(activationId, out error) ? null : error;
-                }
-
-                IntPtr window = hiddenWindow != IntPtr.Zero ? hiddenWindow : process.MainWindowHandle;
-                uint processId;
-                GetWindowThreadProcessId(window, out processId);
-                if (window == IntPtr.Zero || processId != process.Id)
-                    return "客户端窗口已关闭或暂时无法找到。";
-
-                if (!IsWindowEnabled(window))
-                {
-                    IntPtr popup = GetLastActivePopup(window);
-                    GetWindowThreadProcessId(popup, out processId);
-                    if (popup == window || processId != process.Id ||
-                        !IsWindowVisible(popup) || !IsWindowEnabled(popup))
-                        return "客户端窗口暂时无法接收输入，请检查是否有未关闭的对话框。";
-
-                    window = popup;
-                }
-
-                const int show = 5;
-                const int restore = 9;
-                if (IsIconic(window))
-                    ShowWindowAsync(window, restore);
-                else if (!IsWindowVisible(window))
-                    ShowWindowAsync(window, show);
-
-                for (int attempt = 0; attempt < 6; attempt++)
-                {
-                    GetWindowThreadProcessId(window, out processId);
-                    if (processId != process.Id)
-                        return "客户端窗口已关闭或暂时无法找到。";
-
-                    if (IsWindowVisible(window) && IsWindowEnabled(window) &&
-                        !IsIconic(window) && SetForegroundWindow(window))
-                        return null;
-
-                    if (attempt < 5)
-                        await Task.Delay(50);
-                }
-
-                return "无法将客户端窗口带到前台，请尝试从该客户端的托盘图标打开。";
-            }
-        }
-
-        internal static void TerminateClient(AppEntry entry, Process process)
-        {
-            using (Process current = Process.GetCurrentProcess())
-            {
-                if (process.Id == current.Id)
-                    throw new InvalidOperationException("不能从客户端列表结束启动器自身。");
-            }
-
-            // Validate the identity and terminate using the same handle, even if a process ID is reused.
-            IntPtr handle = process.Handle;
-            string target = entry.Target.Trim();
-            bool matches;
-            if (entry.LaunchType == LaunchType.AppUserModelId && target.IndexOf('!') >= 0)
-            {
-                uint length = 256;
-                var id = new StringBuilder((int)length);
-                matches = GetApplicationUserModelId(handle, ref length, id) == 0 &&
-                    string.Equals(id.ToString(), target, StringComparison.OrdinalIgnoreCase);
-            }
-            else
-            {
-                string path = entry.LaunchType == LaunchType.AppUserModelId
-                    ? GetRegisteredDesktopExecutable(target) : target;
-                uint length = 32768;
-                var imagePath = new StringBuilder((int)length);
-                matches = path != null && QueryFullProcessImageName(handle, 0, imagePath, ref length) &&
-                    (string.Equals(Path.GetFullPath(path), imagePath.ToString(), StringComparison.OrdinalIgnoreCase) ||
-                     (string.Equals(GetTrayActivationId(entry), "com.google.gemini.windows", StringComparison.OrdinalIgnoreCase) &&
-                      IsGeminiTrayExecutable(path, imagePath.ToString())));
-            }
-
-            if (!matches)
-                throw new InvalidOperationException("无法确认运行进程与此入口匹配。");
-
-            if (!string.Equals(process.ProcessName, "GeminiAppLauncher", StringComparison.OrdinalIgnoreCase))
-            {
-                using (Process tray = FindGeminiTrayProcess(entry))
-                {
-                    if (tray != null)
-                        TerminateClient(entry, tray);
-                }
-            }
-
-            if (!TerminateProcess(handle, 1))
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-        }
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetApplicationUserModelId(IntPtr process, ref uint length, StringBuilder appId);
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder path, ref uint length);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool TerminateProcess(IntPtr process, uint exitCode);
-
-        private static bool IsHiddenClientWindow(IntPtr window)
-        {
-            const uint owner = 4;
-            const int extendedStyle = -20;
-            const int nonInteractiveStyles = 0x80 | 0x08000000; // WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
-            if (IsWindowVisible(window) || GetWindow(window, owner) != IntPtr.Zero ||
-                GetWindowTextLength(window) == 0 || (GetWindowLong(window, extendedStyle) & nonInteractiveStyles) != 0)
-                return false;
-
-            var className = new StringBuilder(64);
-            GetClassName(window, className, className.Capacity);
-            return !string.Equals(className.ToString(), "OleDdeWndClass", StringComparison.Ordinal);
-        }
-
-        private delegate bool EnumWindowCallback(IntPtr window, IntPtr state);
-
-        [DllImport("user32.dll")]
-        private static extern bool EnumWindows(EnumWindowCallback callback, IntPtr state);
-
-        [DllImport("user32.dll")]
-        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsWindowVisible(IntPtr window);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsWindowEnabled(IntPtr window);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetLastActivePopup(IntPtr window);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsIconic(IntPtr window);
-
-        [DllImport("user32.dll")]
-        private static extern bool ShowWindowAsync(IntPtr window, int command);
-
-        [DllImport("user32.dll")]
-        private static extern bool SetForegroundWindow(IntPtr window);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetClassName(IntPtr window, StringBuilder className, int maxCount);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetWindow(IntPtr window, uint command);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetWindowTextLength(IntPtr window);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetWindowLong(IntPtr window, int index);
-
-        private static readonly int CurrentSessionId = GetCurrentSessionId();
-
-        private static int GetCurrentSessionId()
-        {
-            using (Process current = Process.GetCurrentProcess())
-                return current.SessionId;
-        }
-
         public static bool Launch(AppEntry entry, out string errorMessage)
         {
             errorMessage = null;
-            if (entry == null)
+            if (!EntryRules.IsValidTarget(entry, out errorMessage))
             {
-                errorMessage = "未选中任何应用入口。";
                 return false;
             }
 
@@ -446,8 +58,10 @@ namespace AILauncher.Services
                         }
                         ProcessStartInfo filePsi = new ProcessStartInfo();
                         filePsi.FileName = target;
+                        if (entry.LaunchType == LaunchType.Executable)
+                            filePsi.WorkingDirectory = Path.GetDirectoryName(target);
                         filePsi.UseShellExecute = true;
-                        Process.Start(filePsi);
+                        using (Process launched = Process.Start(filePsi)) { }
                         return true;
 
                     case LaunchType.Url:
@@ -461,7 +75,7 @@ namespace AILauncher.Services
                         ProcessStartInfo urlPsi = new ProcessStartInfo();
                         urlPsi.FileName = uri.AbsoluteUri;
                         urlPsi.UseShellExecute = true;
-                        Process.Start(urlPsi);
+                        using (Process launched = Process.Start(urlPsi)) { }
                         return true;
 
                     default:
@@ -489,7 +103,7 @@ namespace AILauncher.Services
                 if (checkHr != 0 || itemCheck == null)
                 {
                     errorMessage = string.Format(
-                        "在 shell:AppsFolder 中找不到 \"{0}\" (0x{1:X8})。应用可能未注册、已变更入口或已卸载，请点击下方「重新绑定入口」。",
+                        "在 shell:AppsFolder 中找不到 \"{0}\" (0x{1:X8})。应用可能未注册、已变更入口或已卸载，请在应用菜单中编辑入口。",
                         appUserModelId, checkHr);
                     return false;
                 }
@@ -520,15 +134,15 @@ namespace AILauncher.Services
                 if (hr == unchecked((int)0x80070057))
                 {
                     ProcessStartInfo psi = new ProcessStartInfo();
-                    psi.FileName = "explorer.exe";
+                    psi.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
                     psi.Arguments = string.Format("\"shell:AppsFolder\\{0}\"", appUserModelId);
                     psi.UseShellExecute = true;
-                    Process.Start(psi);
+                    using (Process launched = Process.Start(psi)) { }
                     return true;
                 }
 
                 errorMessage = string.Format(
-                    "无法在 shell:AppsFolder 中启动 \"{0}\" (错误码 0x{1:X8})。请点击下方「重新绑定入口」。",
+                    "无法在 shell:AppsFolder 中启动 \"{0}\" (错误码 0x{1:X8})。请在应用菜单中编辑入口。",
                     appUserModelId, hr);
                 return false;
             }
@@ -571,7 +185,7 @@ namespace AILauncher.Services
                 }
                 if (entry.LaunchType == LaunchType.Executable || entry.LaunchType == LaunchType.Shortcut)
                 {
-                    if (!File.Exists(entry.Target.Trim()))
+                    if (EntryRules.IsNetworkPath(entry.Target) || !File.Exists(entry.Target.Trim()))
                     {
                         return null;
                     }
@@ -586,7 +200,7 @@ namespace AILauncher.Services
             return null;
         }
 
-        private static string GetRegisteredDesktopExecutable(string appId)
+        internal static string GetRegisteredDesktopExecutable(string appId, bool tracking = false)
         {
             object shell = null;
             object folder = null;
@@ -607,6 +221,10 @@ namespace AILauncher.Services
                     return null;
 
                 string path = ((dynamic)item).ExtendedProperty("System.Link.TargetParsingPath") as string;
+                // Browser profiles, PWAs and document links may all resolve to the same
+                // executable. It is fine for their icon but not for choosing a window.
+                if (tracking && !string.IsNullOrWhiteSpace(((dynamic)item).ExtendedProperty("System.Link.Arguments") as string))
+                    return null;
                 if (!string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase) ||
                     !File.Exists(path))
                     return null;
@@ -675,48 +293,6 @@ namespace AILauncher.Services
             }
         }
 
-        private static readonly string[] AiClientKeywords =
-        {
-            "gpt", "openai", "codex", "claude", "anthropic", "gemini", "antigravity",
-            "deepseek", "kimi", "moonshot", "copilot", "cursor", "windsurf", "codeium",
-            "kiro", "opencode", "trae", "qoder", "zcode", "codeg", "cline",
-            "roo code", "roocode", "aider", "augment code", "warp terminal",
-            "grok", "xai", "perplexity", "poe", "cherry studio", "cherrystudio",
-            "lm studio", "lmstudio", "ollama", "jan ai", "chatbox", "lobe chat",
-            "lobechat", "anythingllm", "open webui", "qwen", "通义", "智谱", "zhipu",
-            "codebuddy", "doubao", "豆包", "元宝", "yuanbao", "文心一言",
-            "minimax", "mistral", "le chat", "openclaw", "magpie", "harness"
-        };
-
-        internal static bool IsAiClientCandidate(StartMenuAppCandidate candidate)
-        {
-            string name = candidate.Name ?? string.Empty;
-            string target = candidate.Target ?? string.Empty;
-            if (name.IndexOf("卸载", StringComparison.Ordinal) >= 0 ||
-                name.IndexOf("uninstall", StringComparison.OrdinalIgnoreCase) >= 0)
-                return false;
-
-            // Match the registered ID or the filename, never a containing folder.
-            if (candidate.LaunchType == LaunchType.Executable || candidate.LaunchType == LaunchType.Shortcut)
-                target = Path.GetFileNameWithoutExtension(target);
-
-            foreach (string keyword in AiClientKeywords)
-            {
-                // Short names can appear inside unrelated words, for example "power".
-                if (keyword == "poe" || keyword == "xai" || keyword == "kiro" || keyword == "cline")
-                {
-                    string pattern = @"(?<![a-z0-9])" + keyword + @"(?![a-z0-9])";
-                    if (System.Text.RegularExpressions.Regex.IsMatch(name, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase) ||
-                        System.Text.RegularExpressions.Regex.IsMatch(target, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-                        return true;
-                }
-                else if (name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                         target.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return true;
-            }
-            return false;
-        }
-
         public static List<StartMenuAppCandidate> GetStartMenuAndRegisteredApps()
         {
             List<StartMenuAppCandidate> results = new List<StartMenuAppCandidate>();
@@ -727,19 +303,19 @@ namespace AILauncher.Services
                 Type shellType = Type.GetTypeFromProgID("Shell.Application");
                 if (shellType != null)
                 {
-                    dynamic shell = Activator.CreateInstance(shellType);
+                    object shell = Activator.CreateInstance(shellType), folder = null, items = null;
                     try
                     {
-                        dynamic folder = shell.NameSpace("shell:AppsFolder");
+                        folder = ((dynamic)shell).NameSpace("shell:AppsFolder");
                         if (folder != null)
                         {
-                            dynamic items = folder.Items();
-                            foreach (dynamic item in items)
+                            items = ((dynamic)folder).Items();
+                            foreach (object item in (dynamic)items)
                             {
                                 try
                                 {
-                                    string name = item.Name as string;
-                                    string path = item.Path as string;
+                                    string name = ((dynamic)item).Name as string;
+                                    string path = ((dynamic)item).Path as string;
                                     if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(path))
                                     {
                                         continue;
@@ -760,14 +336,19 @@ namespace AILauncher.Services
                                     candidate.SourceTag = isExePath ? "已安装应用 (.exe)" : "Windows 注册应用";
                                     results.Add(candidate);
                                 }
-                                catch
+                                catch (COMException) { /* Broken shell item; continue enumerating. */ }
+                                catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+                                finally
                                 {
+                                    if (item != null && Marshal.IsComObject(item)) Marshal.ReleaseComObject(item);
                                 }
                             }
                         }
                     }
                     finally
                     {
+                        if (items != null && Marshal.IsComObject(items)) Marshal.ReleaseComObject(items);
+                        if (folder != null && Marshal.IsComObject(folder)) Marshal.ReleaseComObject(folder);
                         if (shell != null && Marshal.IsComObject(shell))
                         {
                             Marshal.ReleaseComObject(shell);
@@ -788,7 +369,9 @@ namespace AILauncher.Services
                 results,
                 seenTargets);
 
-            results.RemoveAll(candidate => !IsAiClientCandidate(candidate));
+            // Always allow non-AI applications. The editor provides a separate AI-only filter.
+            results.RemoveAll(c => c.Name.IndexOf("卸载", StringComparison.Ordinal) >= 0 ||
+                c.Name.IndexOf("uninstall", StringComparison.OrdinalIgnoreCase) >= 0);
             results.Sort(delegate(StartMenuAppCandidate a, StartMenuAppCandidate b)
             {
                 return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);

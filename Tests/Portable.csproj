@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Models/AppEntry.cs;../Models/LauncherConfig.cs;../Models/WorkbenchSettings.cs" />
+    <Compile Include="../Services/ConfigService.cs;../Services/EntryRules.cs;../Services/HoverGate.cs;../Services/LayoutEngine.cs;../Services/WindowSession.cs;../Services/HandoffService.cs" />
+    <Compile Include="Program.cs;WindowSessionTests.cs;ReleaseAudit.cs" />
+  </ItemGroup>
+</Project>

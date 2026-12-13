@@ -2,619 +2,480 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="AI 启动器" Icon="/AILauncher;component/Launcher.ico"
-        Width="1060"
-        Height="680"
-        MinWidth="900"
-        MinHeight="580"
-        WindowStartupLocation="CenterScreen"
-        WindowStyle="None"
-        AllowsTransparency="True"
-        Background="Transparent"
-        FontFamily="Microsoft YaHei UI, Segoe UI, sans-serif">
+        WindowStyle="None" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
+        Width="1210" Height="804" MinWidth="900" MinHeight="610"
+        Icon="/AILauncher;component/Launcher.ico" Title="Halo · AI 工作台"
+        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13" Foreground="{StaticResource Ink}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" Background="#F2F5F6"
+        AllowDrop="True" PreviewDragOver="Window_DragOver" Drop="Window_Drop">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="54" GlassFrameThickness="0" ResizeBorderThickness="6" CornerRadius="0"/>
+    </shell:WindowChrome.WindowChrome>
     <Window.Resources>
-        <Style x:Key="AppIconTile" TargetType="Border">
-            <Setter Property="Background" Value="#FFFFFF" />
-            <Style.Triggers>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding Target}" Value="OpenAI.Codex_2p2nqsd0c76g0!App" />
-                        <Condition Binding="{Binding HasIconSource}" Value="True" />
-                    </MultiDataTrigger.Conditions>
-                    <Setter Property="Background" Value="#F0F4F8" />
-                </MultiDataTrigger>
-            </Style.Triggers>
+        <Style x:Key="HeroLink" TargetType="Button" BasedOn="{StaticResource Action}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="FontSize" Value="12"/>
         </Style>
-        <Style x:Key="AppNameToolTip" TargetType="ToolTip">
-            <Setter Property="Foreground" Value="#243247" />
+        <Style x:Key="LayoutTab" TargetType="RadioButton">
+            <Setter Property="Padding" Value="7,6"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ToolTip">
-                        <Grid x:Name="Bubble" Margin="1" Opacity="0">
-                            <Grid.RenderTransform><TranslateTransform X="-4" /></Grid.RenderTransform>
-                            <Border Margin="6,0,0,0" Background="#FFFFFF" BorderBrush="{StaticResource ControlOutlineBrush}" BorderThickness="1"
-                                    CornerRadius="4" Padding="11,7">
-                                <ContentPresenter />
-                            </Border>
-                            <Path Fill="#FFFFFF" Stroke="{StaticResource ControlOutlineBrush}" StrokeThickness="1"
-                                  StrokeLineJoin="Round" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <Path.Data>
-                                    <PathGeometry>
-                                        <PathFigure StartPoint="6.5,0">
-                                            <LineSegment Point="0.5,6" />
-                                            <LineSegment Point="6.5,12" />
-                                            <LineSegment Point="8,12" IsStroked="False" />
-                                            <LineSegment Point="8,0" IsStroked="False" />
-                                        </PathFigure>
-                                    </PathGeometry>
-                                </Path.Data>
-                            </Path>
-                        </Grid>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bg" BorderThickness="1" CornerRadius="7" BorderBrush="Transparent"
+                            Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsOpen" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Bubble" Storyboard.TargetProperty="Opacity"
-                                                             From="0" To="1" Duration="0:0:0.14" />
-                                            <DoubleAnimation Storyboard.TargetName="Bubble"
-                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                             From="-4" To="0" Duration="0:0:0.14" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Background" Value="#2AFFFFFF"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FAFFFFFF"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bg" Property="BorderBrush" Value="#91F5DE"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="SidebarActionButton" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
+        <Style x:Key="AppButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ActionHitArea" Background="Transparent" CornerRadius="4">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="Surface" Background="White" CornerRadius="13" BorderThickness="1"
+                            BorderBrush="{StaticResource Divider}">
+                            <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ActionHitArea" Property="Background" Value="#100369A1" />
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#99B8B5"/>
+                                <Setter TargetName="Surface" Property="Background" Value="#FBFEFE"/>
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ActionHitArea" Property="Background" Value="#200369A1" />
+                            <DataTrigger Binding="{Binding Selected}" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Primary}"/>
+                                <Setter TargetName="Surface" Property="Background" Value="#F2FBF8"/>
+                            </DataTrigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Primary}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="#E8F3F2"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SelectCheck" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Width="28" Height="28" Background="Transparent">
+                            <Border Width="15" Height="15" BorderThickness="1" BorderBrush="#AFBFC5" CornerRadius="5" x:Name="Check"/>
+                            <Path x:Name="Mark" Data="M0 3 L3 6 L9 0" StrokeLineJoin="Round" StrokeThickness="1.6"
+                                Stroke="White" Visibility="Hidden" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Check" Property="BorderBrush" Value="{DynamicResource Primary}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Check" Property="BorderBrush" Value="#147969"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Check" Property="Background" Value="{DynamicResource Primary}"/>
+                                <Setter TargetName="Check" Property="BorderBrush" Value="{DynamicResource Primary}"/>
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="EditorBox" TargetType="TextBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Primary}"/>
+            <Setter Property="SelectionBrush" Value="#2FAE96"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost"/></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="EntryCard">
+            <Grid Height="{DynamicResource CardHeight}" MinHeight="132" Margin="5" ToolTipService.InitialShowDelay="800">
+                <Button Style="{StaticResource AppButton}" AutomationProperties.Name="{Binding Name, StringFormat=打开 {0}}"
+                        Click="Card_Click" PreviewMouseRightButtonUp="Card_Context" PreviewKeyDown="Card_KeyDown">
+                    <Grid VerticalAlignment="Center">
+                        <Grid.RowDefinitions><RowDefinition Height="75"/><RowDefinition Height="24"/><RowDefinition Height="23"/></Grid.RowDefinitions>
+                        <Grid Width="58" Height="58" Margin="0,7,0,0" HorizontalAlignment="Center" Background="Transparent"
+                              MouseEnter="Icon_Enter" MouseLeave="Icon_Leave" Tag="{Binding ElementName=IconGraphic}">
+                            <Ellipse Width="56" Height="56" Stroke="{DynamicResource Primary}" StrokeThickness="3"
+                                     StrokeDashArray="55.5,55.5" StrokeDashOffset="{Binding RingOffset}"
+                                     RenderTransformOrigin=".5,.5" IsHitTestVisible="False">
+                                <Ellipse.RenderTransform><RotateTransform Angle="-90"/></Ellipse.RenderTransform>
+                            </Ellipse>
+                            <Grid IsHitTestVisible="False" x:Name="IconGraphic">
+                            <Border Width="42" Height="42" CornerRadius="12" Background="{Binding AccentBrush}"
+                                Visibility="{Binding ShowFallbackGlyph, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding GlyphText}" Foreground="{Binding GlyphBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            </Border>
+                            <Image Width="42" Height="42" Stretch="Uniform" Source="{Binding IconSource}"
+                                   RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding HasIconSource, Converter={StaticResource BoolToVis}}"/>
+                            </Grid>
+                        </Grid>
+                        <TextBlock Grid.Row="1" Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                            TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="9,0" FontSize="14.5" ToolTip="{Binding Name}"/>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Margin="0,0,5,0" Fill="#239774" VerticalAlignment="Center"
+                                Visibility="{Binding Managed, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock ToolTip="{Binding Problem}" Text="{Binding StateText}" VerticalAlignment="Center" FontSize="11.5">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Managed}" Value="True"><Setter Property="Foreground" Value="#137461"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding HasProblem}" Value="True"><Setter Property="Foreground" Value="#B8362A"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <CheckBox VerticalAlignment="Top" HorizontalAlignment="Left" Margin="6,6,0,0" ToolTip="加入或移出启动组合"
+                          AutomationProperties.Name="{Binding Name, StringFormat=选择 {0}}" IsChecked="{Binding Selected, Mode=TwoWay}"
+                          Style="{StaticResource SelectCheck}" Click="GroupToggle_Click"/>
+                <Button Style="{StaticResource Ghost}" Margin="0,4,4,0" Padding="8,10"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Click="CardMenu_Click"
+                        AutomationProperties.Name="{Binding Name, StringFormat=管理 {0}}" ToolTip="编辑、排列或移除">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="3.5" Height="3.5" Fill="{StaticResource Muted}"/>
+                        <Ellipse Width="3.5" Height="3.5" Fill="{StaticResource Muted}" Margin="3,0"/>
+                        <Ellipse Width="3.5" Height="3.5" Fill="{StaticResource Muted}"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="Agent">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="8" Height="8" Fill="{Binding AccentBrush}" Margin="0,0,7,0"/>
+                <TextBlock Text="{Binding Name}" MaxWidth="110" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="38"
-                            ResizeBorderThickness="6"
-                            CornerRadius="0"
-                            GlassFrameThickness="0" />
-    </shell:WindowChrome.WindowChrome>
-
-    <Grid x:Name="WindowSurface" Background="Transparent" ClipToBounds="True">
-        <Grid x:Name="BackgroundLayer" IsHitTestVisible="False">
-            <Border x:Name="WindowBackdrop" Background="#FFFFFF" IsHitTestVisible="False" />
-            <Canvas x:Name="StartupVisual" Opacity="0.30" IsHitTestVisible="False" Width="360" Height="230" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Canvas Width="360" Height="230" Canvas.Left="-48" Canvas.Top="0"
-                        RenderTransformOrigin="0.633,0.5">
-                    <Canvas.RenderTransform>
-                        <TransformGroup>
-                            <ScaleTransform x:Name="StartupScale" />
-                            <RotateTransform x:Name="StartupRotation" />
-                        </TransformGroup>
-                    </Canvas.RenderTransform>
-                    <Ellipse Canvas.Left="134" Canvas.Top="21" Width="188" Height="188"
-                             Stroke="#4D0284C7" StrokeThickness="1" />
-                    <Ellipse Canvas.Left="142" Canvas.Top="29" Width="172" Height="172"
-                             Stroke="#660EA5E9" StrokeThickness="4" StrokeDashArray="5 4 13 3 2 5" />
-                    <Ellipse Canvas.Left="153" Canvas.Top="40" Width="150" Height="150"
-                             Stroke="#7022D3EE" StrokeThickness="1" />
-                    <Ellipse Canvas.Left="163" Canvas.Top="50" Width="130" Height="130"
-                             Stroke="#3C0284C7" StrokeThickness="2" StrokeDashArray="2 6" />
-                    <Path Data="M 165,55 A 87,87 0 0 1 308,103 M 311,134 A 87,87 0 0 1 195,195"
-                          Stroke="#AD0284C7" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                    <Path Data="M 228,87 L 253,101 L 253,129 L 228,143 L 203,129 L 203,101 Z
-                                M 228,77 L 262,96 L 262,134 L 228,153 L 194,134 L 194,96 Z"
-                          Stroke="#800EA5E9" StrokeThickness="1" Fill="#110EA5E9" />
-                    <Path Data="M 228,101 L 240,115 L 228,129 L 216,115 Z" Fill="#B438BDF8" />
-                    <Path x:Name="StartupBeams" Opacity="0" Stroke="#950EA5E9" StrokeThickness="2"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                          Data="M 142,86 L 68,63 M 140,105 L 10,99 M 140,118 L 39,122 M 147,151 L 76,179
-                                M 298,61 L 334,28 M 309,102 L 355,94 M 312,124 L 351,133 M 288,175 L 330,213" />
-                </Canvas>
-            </Canvas>
-        </Grid>
-    <Border x:Name="MainContent" Padding="1" Background="Transparent">
+    <Border x:Name="Frame" BorderBrush="#CBD6D9" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="38" />
-                <RowDefinition Height="*" />
+                <RowDefinition Height="60"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="40"/>
             </Grid.RowDefinitions>
-
-            <!-- Custom Title Bar -->
-            <Grid Grid.Row="0" Background="#FFFFFF">
+            <Border Background="White" BorderBrush="{StaticResource Divider}" BorderThickness="0,0,0,1">
+                <DockPanel Margin="24,0,5,0">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button Style="{StaticResource Ghost}" Click="Preferences_Click" AutomationProperties.Name="外观与设置" ToolTip="颜色、渐变、布局与偏好">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M1,4 H6 M10,4 H17 M1,12 H11 M15,12 H17 M8,2 A2,2 0 1 1 7.99,2 M13,10 A2,2 0 1 1 12.99,10"
+                                    Stroke="#50666F" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="外观与设置"/>
+                            </StackPanel>
+                        </Button>
+                        <Border Width="1" Height="18" Background="{StaticResource Divider}" Margin="14,0,10,0"/>
+                        <Button Style="{StaticResource WindowCaptionButtonStyle}" Content="─" Click="Minimize_Click" AutomationProperties.Name="最小化"/>
+                        <Button Style="{StaticResource WindowCaptionButtonStyle}" x:Name="MaxButton" Content="□" FontSize="17" Click="Maximize_Click" AutomationProperties.Name="最大化或还原"/>
+                        <Button Style="{StaticResource WindowCloseButtonStyle}" Content="✕" Click="Close_Click" AutomationProperties.Name="关闭"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="/AILauncher;component/Launcher.png" Height="32" Width="32" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="Halo" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" Margin="9,0,0,1"/>
+                        <Border Width="1" Height="16" Background="#D4DFE1" Margin="15,0"/>
+                        <TextBlock Text="AI 工作台" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DemoLabel" Margin="13,0" Visibility="Collapsed" Text="演示模式 · 不会启动真实应用" Style="{StaticResource Label}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Grid Grid.Row="1" Margin="24,22,24,0" x:Name="Board">
+                <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="1.9*"/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition Width="*" MinWidth="320" MaxWidth="450"/>
                 </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                    <Image Source="/AILauncher;component/Launcher.png" Width="22" Height="22" Margin="0,0,8,0"
-                           RenderOptions.BitmapScalingMode="HighQuality" />
-                    <TextBlock Text="AI 启动器" Foreground="#243247" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button Style="{StaticResource WindowCaptionButtonStyle}" Content="—" Click="MinimizeButton_Click" ToolTip="最小化" />
-                    <Button Style="{StaticResource WindowCaptionButtonStyle}" Content="▢" Click="MaximizeButton_Click" ToolTip="最大化 / 还原" />
-                    <Button Style="{StaticResource WindowCloseButtonStyle}" Content="✕" Click="CloseButton_Click" ToolTip="关闭" />
-                </StackPanel>
-            </Grid>
-
-            <!-- Main Content -->
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Left Sidebar: App List -->
-                <Border Grid.Column="0" Background="#F7F9FC" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,1,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <ListBox x:Name="AppListBox"
-                                 Grid.Row="1"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 Padding="7,10"
-                                 VerticalAlignment="Center"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 SelectionChanged="AppListBox_SelectionChanged"
-                                 PreviewMouseRightButtonDown="AppListBox_PreviewMouseRightButtonDown"
-                                 ContextMenuOpening="AppListBox_ContextMenuOpening">
-                            <ListBox.ContextMenu>
-                                <ContextMenu x:Name="AppItemContextMenu"
-                                             Background="#FFFFFF"
-                                             BorderBrush="{StaticResource ControlOutlineBrush}"
-                                             BorderThickness="1"
-                                             Foreground="#243247">
-                                    <ContextMenu.Template>
-                                        <ControlTemplate TargetType="ContextMenu">
-                                            <Border Background="{TemplateBinding Background}"
-                                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                                    CornerRadius="4" Padding="4">
-                                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                            </Border>
-                                        </ControlTemplate>
-                                    </ContextMenu.Template>
-                                    <ContextMenu.Resources>
-                                        <Style TargetType="MenuItem">
-                                            <Setter Property="Foreground" Value="#243247" />
-                                            <Setter Property="Padding" Value="10,6" />
-                                            <Setter Property="MinWidth" Value="118" />
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="MenuItem">
-                                                        <Border x:Name="ItemBackground" Background="Transparent"
-                                                                CornerRadius="4" Padding="{TemplateBinding Padding}">
-                                                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
-                                                        </Border>
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsHighlighted" Value="True">
-                                                                <Setter TargetName="ItemBackground" Property="Background" Value="#EAF3FD" />
-                                                            </Trigger>
-                                                            <Trigger Property="IsEnabled" Value="False">
-                                                                <Setter Property="Opacity" Value="0.5" />
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
-                                    </ContextMenu.Resources>
-                                    <MenuItem Header="编辑" Click="EditEntryButton_Click" />
-                                    <MenuItem Header="移除" Click="DeleteEntryButton_Click" />
-                                </ContextMenu>
-                            </ListBox.ContextMenu>
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                    <Setter Property="Margin" Value="0,3" />
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-                                    <Setter Property="ToolTipService.InitialShowDelay" Value="100" />
-                                    <Setter Property="ToolTipService.Placement" Value="Right" />
-                                    <Setter Property="ToolTipService.HorizontalOffset" Value="5" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Grid Width="54" Height="54" Background="Transparent">
-                                                    <Border x:Name="HoverRing" BorderBrush="{Binding AccentBorderBrush}"
-                                                            BorderThickness="1.5" CornerRadius="6" Opacity="0"
-                                                            IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-                                                        <Border.RenderTransform>
-                                                            <ScaleTransform ScaleX="0.92" ScaleY="0.92" />
-                                                        </Border.RenderTransform>
-                                                    </Border>
-                                                    <Border x:Name="SelectionRing" BorderBrush="{Binding AccentBrush}"
-                                                            BorderThickness="1.5" CornerRadius="6" Opacity="0"
-                                                            IsHitTestVisible="False" />
-                                                    <ContentPresenter x:Name="AppIcon" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                      RenderTransformOrigin="0.5,0.5">
-                                                        <ContentPresenter.RenderTransform>
-                                                            <ScaleTransform />
-                                                        </ContentPresenter.RenderTransform>
-                                                    </ContentPresenter>
-                                                </Grid>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Trigger.EnterActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetName="HoverRing"
-                                                                                     Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" />
-                                                                    <DoubleAnimation Storyboard.TargetName="HoverRing"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.14" />
-                                                                    <DoubleAnimation Storyboard.TargetName="HoverRing"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.14" />
-                                                                    <DoubleAnimation Storyboard.TargetName="AppIcon"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.08" Duration="0:0:0.14" />
-                                                                    <DoubleAnimation Storyboard.TargetName="AppIcon"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.08" Duration="0:0:0.14" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </Trigger.EnterActions>
-                                                        <Trigger.ExitActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetName="HoverRing"
-                                                                                     Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" />
-                                                                    <DoubleAnimation Storyboard.TargetName="HoverRing"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.92" Duration="0:0:0.12" />
-                                                                    <DoubleAnimation Storyboard.TargetName="HoverRing"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.92" Duration="0:0:0.12" />
-                                                                    <DoubleAnimation Storyboard.TargetName="AppIcon"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.12" />
-                                                                    <DoubleAnimation Storyboard.TargetName="AppIcon"
-                                                                                     Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.12" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </Trigger.ExitActions>
-                                                    </Trigger>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Trigger.EnterActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetName="SelectionRing"
-                                                                                     Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </Trigger.EnterActions>
-                                                        <Trigger.ExitActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetName="SelectionRing"
-                                                                                     Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </Trigger.ExitActions>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                    <Setter Property="ToolTip">
-                                        <Setter.Value>
-                                            <ToolTip Content="{Binding PlacementTarget.DataContext.Name, RelativeSource={RelativeSource Self}}"
-                                                     Style="{StaticResource AppNameToolTip}" />
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Width="44" Height="44" CornerRadius="6"
-                                            Style="{StaticResource AppIconTile}">
-                                        <Grid>
-                                            <Image Source="{Binding IconSource}" Stretch="Uniform" Width="32" Height="32"
-                                                   RenderOptions.BitmapScalingMode="HighQuality"
-                                                   Visibility="{Binding HasIconSource, Converter={StaticResource BoolToVis}}" />
-                                            <TextBlock Text="{Binding GlyphText}" Foreground="{Binding AccentBrush}"
-                                                       FontSize="15" FontWeight="Bold"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       Visibility="{Binding ShowFallbackGlyph, Converter={StaticResource BoolToVis}}" />
-                                        </Grid>
+                <Grid x:Name="LibraryPane">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="186"/>
+                        <RowDefinition Height="68"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="53"/>
+                    </Grid.RowDefinitions>
+                    <Border x:Name="Hero" CornerRadius="17" Background="#153E47" SizeChanged="Hero_SizeChanged">
+                        <Grid>
+                            <Border x:Name="Veil" CornerRadius="17"/>
+                            <Grid IsHitTestVisible="False" x:Name="Artwork">
+                                <Viewbox Stretch="Fill">
+                                    <Canvas Width="720" Height="186" ClipToBounds="True">
+                                        <Path Stroke="#39A7FBE4" StrokeThickness="1" Data="M340,220 C462,98 561,253 739,36"/>
+                                        <Path Stroke="#4ED3FFF2" StrokeThickness="1.2" Data="M258,230 C481,49 563,225 761,3"/>
+                                        <Path Stroke="#3CA7FBE4" StrokeThickness="1" Data="M252,207 C439,44 625,172 711,-15"/>
+                                        <Path Stroke="#46C6FFED" StrokeThickness="1.3" Data="M369,-20 C442,35 623,73 788,-16"/>
+                                        <Path Stroke="#33D3FFF9" StrokeThickness="1" Data="M413,-20 C517,42 617,39 718,-3"/>
+                                        <Ellipse Canvas.Left="424" Canvas.Top="126" Fill="#C1D5FFF1" Width="5" Height="5"/>
+                                        <Ellipse Canvas.Left="467" Canvas.Top="27" Fill="#CEDAFFFA" Width="4" Height="4"/>
+                                        <Ellipse Canvas.Left="680" Canvas.Top="133" Fill="#75EDFFF7" Width="4" Height="4"/>
+                                        <Ellipse Canvas.Left="441" Canvas.Top="-70" Stroke="#22DBFFF4" StrokeThickness="1" Width="320" Height="320"/>
+                                        <Ellipse Canvas.Left="491" Canvas.Top="-21" Stroke="#24DBFFF4" StrokeThickness="1" Width="220" Height="220"/>
+                                        <Path x:Name="Sweep" Stroke="#AAC1FFED" StrokeThickness="1.5" StrokeDashArray="7,390"
+                                            StrokeDashOffset="10" Data="M252,207 C439,44 625,172 711,-15"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Grid>
+                            <Grid Margin="23,16,23,16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width=".53*" MaxWidth="225"/></Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="窗口编排" Foreground="White" FontWeight="SemiBold" FontSize="23"/>
+                                        <TextBlock x:Name="WindowCount" Foreground="#EBFFFFFF" Margin="14,1,0,0" FontSize="12" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <Border CornerRadius="10" Padding="4" Margin="0,17,0,15" Background="#40021723" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal" x:Name="LayoutTabs">
+                                            <RadioButton GroupName="Layout" Style="{StaticResource LayoutTab}" Tag="0" Click="Layout_Click" AutomationProperties.Name="均分布局">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="M1,0 H15 Q16,0 16,1 V11 Q16,12 15,12 H1 Q0,12 0,11 V1 Q0,0 1,0 Z M8,0 V12 M0,6 H16"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.15" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="均分"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Layout" Style="{StaticResource LayoutTab}" Tag="1" Click="Layout_Click" AutomationProperties.Name="主副布局">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="M1,0 H15 Q16,0 16,1 V11 Q16,12 15,12 H1 Q0,12 0,11 V1 Q0,0 1,0 Z M9,0 V12 M9,6 H16"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.15" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="主副"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Layout" Style="{StaticResource LayoutTab}" Tag="2" Click="Layout_Click" AutomationProperties.Name="分栏布局">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="M1,0 H15 Q16,0 16,1 V11 Q16,12 15,12 H1 Q0,12 0,11 V1 Q0,0 1,0 Z M5,0 V12 M11,0 V12"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.15" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="分栏"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Layout" Style="{StaticResource LayoutTab}" Tag="3" Click="Layout_Click" AutomationProperties.Name="分行布局">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="M1,0 H15 Q16,0 16,1 V11 Q16,12 15,12 H1 Q0,12 0,11 V1 Q0,0 1,0 Z M0,4 H16 M0,8 H16"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.15" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="分行"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Layout" Style="{StaticResource LayoutTab}" Tag="4" Click="Layout_Click" AutomationProperties.Name="自定义布局">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="M1,0 H15 Q16,0 16,1 V11 Q16,12 15,12 H1 Q0,12 0,11 V1 Q0,0 1,0 Z M0,5 H16 M6,5 V12 M10,0 V5"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.15" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="自定义"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                        </StackPanel>
                                     </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
-                        <Border Grid.Row="2" Padding="8,10">
-                            <StackPanel HorizontalAlignment="Center">
-                                <Button Style="{StaticResource SidebarActionButton}" Click="AddAppButton_Click"
-                                        Width="40" Height="40" Padding="0" Margin="0,0,0,6"
-                                        ToolTip="添加应用" AutomationProperties.Name="添加应用">
-                                    <TextBlock Text="+" Foreground="#0369A1" FontSize="22" />
-                                </Button>
-                                <Button Style="{StaticResource SidebarActionButton}" Click="SettingsButton_Click"
-                                        Width="40" Height="40" Padding="0" ToolTip="设置" AutomationProperties.Name="设置">
-                                    <Path Width="17"
-                                          Height="17"
-                                          Stretch="Uniform"
-                                          Fill="#53647A"
-                                          Data="M19.14,12.94C19.18,12.64 19.2,12.33 19.2,12C19.2,11.67 19.18,11.36 19.13,11.06L21.16,9.48C21.34,9.34 21.39,9.07 21.28,8.87L19.36,5.55C19.24,5.33 18.99,5.26 18.77,5.33L16.38,6.29C15.88,5.91 15.35,5.59 14.76,5.35L14.4,2.81C14.36,2.57 14.16,2.4 13.92,2.4H10.08C9.84,2.4 9.64,2.57 9.6,2.81L9.24,5.35C8.65,5.59 8.12,5.92 7.62,6.29L5.23,5.33C5.01,5.25 4.76,5.33 4.64,5.55L2.72,8.87C2.6,9.08 2.66,9.34 2.84,9.48L4.87,11.06C4.82,11.36 4.8,11.69 4.8,12C4.8,12.31 4.82,12.64 4.87,12.94L2.84,14.52C2.66,14.66 2.61,14.93 2.72,15.13L4.64,18.45C4.76,18.67 5.01,18.74 5.23,18.67L7.62,17.71C8.12,18.09 8.65,18.41 9.24,18.65L9.6,21.19C9.64,21.43 9.84,21.6 10.08,21.6H13.92C14.16,21.6 14.36,21.43 14.4,21.19L14.76,18.65C15.35,18.41 15.88,18.08 16.38,17.71L18.77,18.67C18.99,18.75 19.24,18.67 19.36,18.45L21.28,15.13C21.4,14.91 21.34,14.66 21.16,14.52L19.14,12.94M12,15.6C10.01,15.6 8.4,13.99 8.4,12C8.4,10.01 10.01,8.4 12,8.4C13.99,8.4 15.6,10.01 15.6,12C15.6,13.99 13.99,15.6 12,15.6Z" />
-                                </Button>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox x:Name="AutoBox" Foreground="White" Content="自动排列" Cursor="Hand"
+                                              VerticalContentAlignment="Center" VerticalAlignment="Center" Click="Auto_Click" FontSize="12"/>
+                                        <Border Width="1" Height="14" Background="#55FFFFFF" Margin="13,0"/>
+                                        <Button Content="立即排列" Style="{StaticResource HeroLink}" Click="Arrange_Click" ToolTip="排列接入的窗口（Ctrl+L）"/>
+                                        <Button Content="记住位置" Style="{StaticResource HeroLink}" Margin="6,0" Click="Remember_Click" ToolTip="先手动摆放窗口，再保存为自定义布局"/>
+                                        <Button Content="还原" Style="{StaticResource HeroLink}" Click="Restore_Click" ToolTip="还原到接入时的位置，暂停自动排列"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel x:Name="DiagramPane" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                                    <Border CornerRadius="10" Padding="7,6,7,7" Background="#2514333A" BorderThickness="1" BorderBrush="#63FFFFFF">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="3,1,3,5">
+                                                <Ellipse Width="4" Height="4" Margin="0,0,4,0" Fill="#DDFFFFFF"/>
+                                                <Ellipse Width="4" Height="4" Margin="0,0,4,0" Fill="#9FFFFFFF"/>
+                                                <Ellipse Width="4" Height="4" Fill="#80FFFFFF"/>
+                                            </StackPanel>
+                                            <Canvas x:Name="LayoutMap" Height="87" ClipToBounds="True" SizeChanged="LayoutMap_SizeChanged"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock x:Name="MapCaption" Text="布局预览" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                        Foreground="#E5FFFFFF" FontSize="11.5" Margin="0,7,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <Grid Grid.Row="1">
+                        <DockPanel VerticalAlignment="Center">
+                            <Button DockPanel.Dock="Right" Click="Add_Click" Style="{StaticResource PrimaryAction}" ToolTip="加入 AI 或本地办公软件 (Ctrl+N)" Margin="9,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M0,6 H12 M6,0 V12" Stroke="White" StrokeThickness="1.6" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="添加应用"/>
+                                </StackPanel>
+                            </Button>
+                            <Border x:Name="SearchFrame" DockPanel.Dock="Right" Background="White" BorderBrush="{StaticResource Divider}"
+                                BorderThickness="1" CornerRadius="8" Padding="10,8" Width="160">
+                                <DockPanel>
+                                    <Path Data="M11,6 A5,5 0 1 1 1,6 A5,5 0 1 1 11,6 M10,10 L14,14" Stroke="#73858E" StrokeThickness="1.4"
+                                        VerticalAlignment="Center" StrokeEndLineCap="Round" Margin="0,0,7,0"/>
+                                    <Grid>
+                                        <TextBlock x:Name="SearchHint" Text="搜索应用   Ctrl+F" Style="{StaticResource Label}" IsHitTestVisible="False"/>
+                                        <TextBox Style="{StaticResource EditorBox}" AutomationProperties.Name="搜索应用" MaxLength="100" x:Name="SearchBox"
+                                            TextChanged="Filter_TextChanged" ToolTip="按应用名称或路径筛选"/>
+                                    </Grid>
+                                </DockPanel>
+                            </Border>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton GroupName="Filter" x:Name="FilterAll" Content="全部" Style="{StaticResource SwitchTab}" IsChecked="True" Click="Filter_Click"/>
+                                <RadioButton GroupName="Filter" x:Name="FilterAi" Content="AI 助手" Style="{StaticResource SwitchTab}" Click="Filter_Click"/>
+                                <RadioButton GroupName="Filter" x:Name="FilterDesktop" Content="办公应用" Style="{StaticResource SwitchTab}" Click="Filter_Click"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                    <Grid Grid.Row="2">
+                        <ScrollViewer Margin="-5,-5,-5,2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      PreviewMouseWheel="Library_Wheel" x:Name="CardScroll" ScrollChanged="CardScroll_Changed">
+                            <ItemsControl x:Name="Cards" ItemTemplate="{StaticResource EntryCard}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <Border x:Name="Empty" Style="{StaticResource Panel}" Margin="0,0,0,7" Visibility="Collapsed">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,8">
+                                <Path Width="34" Height="34" Stretch="Uniform" Data="M1,1 H13 V13 H1 Z M1,19 H13 V31 H1 Z M19,1 H31 V13 H19 Z M19,25 H31 M25,19 V31"
+                                    Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Margin="0,0,0,12"/>
+                                <TextBlock x:Name="EmptyTitle" Style="{StaticResource Title}" TextAlignment="Center"/>
+                                <TextBlock x:Name="EmptyCopy" Style="{StaticResource Label}" TextAlignment="Center" Margin="0,7,0,14"/>
+                                <Button x:Name="EmptyAction" Content="添加应用" Style="{StaticResource Action}" Click="Empty_Click" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                     </Grid>
-                </Border>
-
-                <TextBlock Grid.Column="1" Text="点击左下角的 ＋ 添加应用"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="#53647A" FontSize="14">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasItems, ElementName=AppListBox}" Value="False">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-
-                <!-- Right Main Panel -->
-                <Border Grid.Column="1" Background="Transparent" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0">
-                    <Grid x:Name="DetailPanel" Margin="28,24,28,24"
-                          Visibility="{Binding HasItems, ElementName=AppListBox, Converter={StaticResource BoolToVis}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <!-- Theme Hero Area -->
-                        <Border Grid.Row="0"
-                                CornerRadius="6"
-                                BorderBrush="{StaticResource BorderSubtle}"
-                                BorderThickness="1"
-                                ClipToBounds="True">
-                            <Grid x:Name="HeroGlass" MinHeight="168">
-                                <Border Margin="-16" IsHitTestVisible="False">
-                                    <Border.Background>
-                                        <VisualBrush x:Name="HeroBackdropBrush" ViewboxUnits="Absolute"
-                                                     Visual="{Binding ElementName=BackgroundLayer}" />
-                                    </Border.Background>
-                                    <Border.Effect>
-                                        <BlurEffect Radius="13" />
-                                    </Border.Effect>
-                                </Border>
-                                <Border IsHitTestVisible="False">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                            <GradientStop Color="#85F8FAFD" Offset="0" />
-                                            <GradientStop Color="#58E1EFFB" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                </Border>
-                                <!-- Original Decorative Geometric Backdrop -->
-                                <Canvas IsHitTestVisible="False" Opacity="0.14">
-                                    <Ellipse Width="260" Height="260" Canvas.Right="-60" Canvas.Top="-90"
-                                             Fill="{Binding AccentSoftBrush}" />
-                                    <Ellipse Width="180" Height="180" Canvas.Right="40" Canvas.Top="-40"
-                                             Stroke="{Binding AccentBrush}" StrokeThickness="1" />
-                                    <Polygon Points="0,168 180,168 240,95 60,95"
-                                             Canvas.Right="0" Canvas.Bottom="0"
-                                             Fill="{Binding AccentSoftBrush}" />
-                                </Canvas>
-
-                                <Grid Margin="24,22">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Hero Icon -->
-                                    <Border Grid.Column="0"
-                                            Width="84"
-                                            Height="84"
-                                            CornerRadius="6"
-                                            Style="{StaticResource AppIconTile}"
-                                            BorderBrush="{Binding AccentBorderBrush}"
-                                            BorderThickness="1.5"
-                                            VerticalAlignment="Center">
-                                        <Grid>
-                                            <Image Source="{Binding IconSource}" Stretch="Uniform"
-                                                   Width="56"
-                                                   Height="56"
-                                                   RenderOptions.BitmapScalingMode="HighQuality"
-                                                   Visibility="{Binding HasIconSource, Converter={StaticResource BoolToVis}}" />
-                                            <TextBlock Text="{Binding GlyphText}"
-                                                       Foreground="{Binding AccentBrush}"
-                                                       FontSize="26"
-                                                       FontWeight="Bold"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"
-                                                       Visibility="{Binding ShowFallbackGlyph, Converter={StaticResource BoolToVis}}" />
-                                        </Grid>
-                                    </Border>
-
-                                    <!-- Title -->
-                                    <TextBlock Grid.Column="1"
-                                               Margin="20,0,16,0"
-                                               Text="{Binding Name}"
-                                               Foreground="#101C2D"
-                                               FontSize="26"
-                                               FontWeight="Bold"
-                                               VerticalAlignment="Center" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-
-                        <!-- Error & Status Banners -->
-                        <StackPanel Grid.Row="1" Margin="0,18,0,18">
-
-                            <!-- Launch Error Banner -->
-                            <Border Background="#FFF2F2"
-                                    BorderBrush="#42B91C1C"
-                                    BorderThickness="1"
-                                    CornerRadius="6"
-                                    Padding="14,12"
-                                    Margin="0,0,0,12"
-                                    Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="操作失败" Foreground="#991B1B" FontSize="13" FontWeight="Bold" />
-                                        <TextBlock Text="{Binding ErrorMessage}"
-                                                   Foreground="#7F1D1D"
-                                                   FontSize="12.5"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,3,0,0" />
+                    <Border Grid.Row="3" Background="White" CornerRadius="11" BorderBrush="{StaticResource Divider}" BorderThickness="1" Padding="12,7">
+                        <DockPanel>
+                            <Button x:Name="OpenGroup" Style="{StaticResource PrimaryAction}" DockPanel.Dock="Right" Click="OpenGroup_Click" Padding="13,6" Content="打开所选"/>
+                            <Button x:Name="SaveGroup" Style="{StaticResource Ghost}" DockPanel.Dock="Right" Click="SaveGroup_Click" Margin="0,0,7,0" Content="保存组合"/>
+                            <Button x:Name="LoadGroup" Style="{StaticResource Ghost}" DockPanel.Dock="Right" Click="LoadGroup_Click" Content="载入组合"/>
+                            <Button x:Name="ResetGroup" Style="{StaticResource Ghost}" DockPanel.Dock="Left" Click="ResetGroup_Click" Content="清空" Visibility="Collapsed"/>
+                            <TextBlock x:Name="SelectedLabel" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+                <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="19,18,19,14">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="RelayPanel" Margin="1,0,1,0">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" CornerRadius="7" Padding="8,4" Background="#EDF4F2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="M1,5 H11 V12 H1 Z M3,5 V3 A3,3 0 1 1 9,3 V5" Stroke="#336A60"
+                                            StrokeThickness="1.15" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <TextBlock Text="仅本次会话" FontSize="11.5" Foreground="#336A60"/>
                                     </StackPanel>
-                                    <Button Grid.Column="1"
-                                            Content="重新绑定入口"
-                                            Visibility="{Binding CanRebindAfterError, Converter={StaticResource BoolToVis}}"
-                                            Click="RebindEntryButton_Click"
-                                            Background="#991B1B"
-                                            Foreground="#FFFFFF"
-                                            BorderBrush="#54EF4444"
-                                            BorderThickness="1"
-                                            Padding="14,8"
-                                            FontSize="12.5"
-                                            FontWeight="SemiBold"
-                                            Cursor="Hand"
-                                            VerticalAlignment="Center">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border x:Name="b"
-                                                        Background="{TemplateBinding Background}"
-                                                        BorderBrush="{TemplateBinding BorderBrush}"
-                                                        BorderThickness="{TemplateBinding BorderThickness}"
-                                                        CornerRadius="4"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="b" Property="Background" Value="#B91C1C" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
+                                </Border>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M0,5 H15 L11,1 M16,12 H1 L5,16" Stroke="{DynamicResource Primary}" StrokeThickness="1.8"
+                                          VerticalAlignment="Center" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,9,0"/>
+                                    <TextBlock Text="协作中转站" Style="{StaticResource Title}"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <Grid Margin="0,20,0,14">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="37"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="来源" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="FromAgent" Style="{StaticResource Select}" Height="38" ItemTemplate="{StaticResource Agent}"
+                                        SelectionChanged="Agent_Changed" AutomationProperties.Name="交接来源"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" x:Name="Swap" Style="{StaticResource Ghost}" VerticalAlignment="Bottom" Height="38"
+                                        Click="Swap_Click" ToolTip="交换来源和接收方" AutomationProperties.Name="交换来源和接收方">
+                                    <Path Stroke="#516E76" StrokeThickness="1.3" StrokeLineJoin="Round" Data="M0,4 H15 L11,0 M15,9 H0 L4,13"/>
+                                </Button>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="交给" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="ToAgent" Style="{StaticResource Select}" Height="38" ItemTemplate="{StaticResource Agent}"
+                                        SelectionChanged="Agent_Changed" AutomationProperties.Name="交接目标"/>
+                                </StackPanel>
+                            </Grid>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" x:Name="ClearDraft" Style="{StaticResource Ghost}" Click="ClearDraft_Click" Content="清空" Padding="6,2"/>
+                                <TextBlock Text="交接内容" Style="{StaticResource Label}"/>
+                            </DockPanel>
+                            <Border x:Name="DraftFrame" Background="#FBFCFC" BorderThickness="1" BorderBrush="#D3DFE1" CornerRadius="10" Padding="12,11,10,8">
+                                <Grid>
+                                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <TextBlock x:Name="DraftHint" IsHitTestVisible="False" TextWrapping="Wrap" Foreground="#71858D" LineHeight="22"
+                                        Text="粘贴上一位助手的回复，再写下希望下一位完成的任务。"/>
+                                    <TextBox x:Name="Draft" Style="{StaticResource EditorBox}" FontSize="13.5" Height="126" AcceptsReturn="True"
+                                        TextBoxBase.SelectionOpacity=".4" VerticalContentAlignment="Top"
+                                        TextChanged="Draft_Changed" TextWrapping="Wrap" TextBlock.LineHeight="22"
+                                        VerticalScrollBarVisibility="Auto" AutomationProperties.Name="交接内容"/>
+                                    <DockPanel Grid.Row="1" Margin="0,7,0,0">
+                                        <Button x:Name="Paste" Style="{StaticResource Ghost}" DockPanel.Dock="Right" Padding="6,3" Click="Paste_Click" Content="粘贴"/>
+                                        <TextBlock x:Name="DraftCount" Style="{StaticResource Label}" FontSize="11.5"/>
+                                    </DockPanel>
                                 </Grid>
                             </Border>
-
-                            <!-- Status Feedback Banner -->
-                            <Border Background="#ECFDF5"
-                                    BorderBrush="#420D9488"
-                                    BorderThickness="1"
-                                    CornerRadius="6"
-                                    Padding="14,9"
-                                    Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding StatusMessage}" Foreground="#115E59" FontSize="12.5" />
-                            </Border>
-                        </StackPanel>
-
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="RecallButton" Content="唤回窗口" Visibility="Collapsed"
-                                    Width="58" Height="58" Margin="0,0,12,0"
-                                    Background="{Binding AccentBrush}" Foreground="{Binding AccentForeground}"
-                                    FontSize="12" FontWeight="Bold" Cursor="Hand"
-                                    RenderTransformOrigin="0.5,0.5"
-                                    ToolTip="将所选客户端窗口带到前台" Click="RecallButton_Click">
-                                <Button.RenderTransform>
-                                    <ScaleTransform x:Name="RecallScale" ScaleX="0" ScaleY="0" />
-                                </Button.RenderTransform>
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="recallBg" Background="{TemplateBinding Background}"
-                                                CornerRadius="29">
-                                            <Border.Effect>
-                                                <DropShadowEffect Color="#172B3A" BlurRadius="11" ShadowDepth="2"
-                                                                  Direction="270" Opacity="0.24" />
-                                            </Border.Effect>
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <WrapPanel x:Name="Prompts" Margin="0,10,0,15">
+                                <Button Content="提炼要点" Style="{StaticResource Action}" Padding="9,5" FontSize="12" Margin="0,0,6,3" Click="Prompt_Click"
+                                        Tag="请提炼核心结论、证据和待处理事项，按优先级排列。"/>
+                                <Button Content="交叉检查" Style="{StaticResource Action}" Padding="9,5" FontSize="12" Margin="0,0,6,3" Click="Prompt_Click"
+                                        Tag="请独立检查上文，指出事实错误、遗漏和需要进一步核实的地方。"/>
+                                <Button Content="完善初稿" Style="{StaticResource Action}" Padding="9,5" FontSize="12" Margin="0,0,0,3" Click="Prompt_Click"
+                                        Tag="请保留原意，改进结构和措辞，直接给出可使用的完整版本。"/>
+                            </WrapPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="9"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Button x:Name="CopyOpen" Style="{StaticResource PrimaryAction}" Height="40" Content="复制并打开" Click="CopyOpen_Click" ToolTip="复制当前正文并打开目标，由你粘贴和发送（Ctrl+Enter）"/>
+                                <Button x:Name="RunLocal" Grid.Column="2" Style="{StaticResource Action}" MinWidth="91" Content="本机调用" Click="RunLocal_Click"
+                                    ToolTipService.ShowOnDisabled="True" ToolTip="在应用的「编辑」中配置兼容的本机模型接口"/>
+                            </Grid>
+                            <TextBlock x:Name="RelayHint" FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource Muted}" LineHeight="18" Margin="0,9,0,0"/>
+                            <Border Height="1" Background="{StaticResource Divider}" Margin="0,18,0,14"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" x:Name="ClearHistory" Style="{StaticResource Ghost}" Content="清除记录" Padding="6,3" FontSize="11.5" Click="ClearHistory_Click"/>
+                                <TextBlock Text="最近交接" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14"/>
+                            </DockPanel>
+                            <TextBlock x:Name="NoHistory" Text="本次会话的交接会显示在这里，退出后清空。" Style="{StaticResource Label}"
+                                TextWrapping="Wrap" LineHeight="20" Margin="0,14,0,5"/>
+                            <ItemsControl x:Name="History" Margin="0,5,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderThickness="0,0,0,1" BorderBrush="#EDF1F2" Padding="0,10">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="7,0,0,0" Style="{StaticResource Ghost}" Foreground="{DynamicResource Primary}"
+                                                    Content="{Binding ActionText}" Click="History_Click" ToolTip="载入内容并继续交接"/>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Tag="original" Padding="4,3"
+                                                    Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}"
+                                                    Content="原文" Click="History_Click" ToolTip="载入本次调用的原始正文"/>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Padding="4,3"
+                                                    Visibility="{Binding CanReceiveReply, Converter={StaticResource BoolToVis}}"
+                                                    Content="接回复" Click="Reply_Click" ToolTip="手动粘贴对方的回复，再决定下一步"/>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <DockPanel Margin="0,0,0,4">
+                                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Label}" FontSize="11" Text="{Binding Stamp}" Margin="0,0,9,0"/>
+                                                        <TextBlock Text="{Binding Route}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </DockPanel>
                                         </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="recallBg" Property="Opacity" Value="0.9" />
-                                            </Trigger>
-                                            <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="recallBg" Property="Opacity" Value="0.78" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                            <Button x:Name="LaunchButton" Content="启动应用" Tag="▶"
-                                    HorizontalAlignment="Right" MinWidth="220" Height="58"
-                                    Background="{Binding AccentBrush}" Foreground="{Binding AccentForeground}"
-                                    BorderThickness="0" FontSize="16" FontWeight="Bold" Cursor="Hand"
-                                    Click="LaunchButton_Click">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="launchBg" Background="{TemplateBinding Background}"
-                                                CornerRadius="29" Padding="18,4,4,4">
-                                            <Border.Effect>
-                                                <DropShadowEffect Color="#172B3A" BlurRadius="11" ShadowDepth="2"
-                                                                  Direction="270" Opacity="0.24" />
-                                            </Border.Effect>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <ContentPresenter Margin="10,0,20,0" HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center" />
-                                                <Border Grid.Column="1" Width="50" Height="50" CornerRadius="25"
-                                                        Background="#182F41" BorderBrush="#35FFFFFF" BorderThickness="1">
-                                                    <TextBlock Text="{TemplateBinding Tag}" Foreground="White"
-                                                               FontSize="16" HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center" />
-                                                </Border>
-                                            </Grid>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="launchBg" Property="Opacity" Value="0.9" />
-                                            </Trigger>
-                                            <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="launchBg" Property="Opacity" Value="0.78" />
-                                            </Trigger>
-                                            <Trigger Property="IsEnabled" Value="False">
-                                                <Setter TargetName="launchBg" Property="Opacity" Value="0.4" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
-                    </Grid>
+                    </ScrollViewer>
                 </Border>
             </Grid>
+            <DockPanel Grid.Row="2" Margin="25,0,25,0" VerticalAlignment="Center">
+                <TextBlock x:Name="HoverHint" DockPanel.Dock="Right" Style="{StaticResource Label}" FontSize="11.5" Margin="12,0,0,0"/>
+                <Ellipse Width="6" Height="6" Fill="{DynamicResource Primary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" x:Name="StatusLine"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
         </Grid>
     </Border>
-        <Border x:Name="WindowOutline" Style="{StaticResource WindowOutlineStyle}" />
-    </Grid>
 </Window>

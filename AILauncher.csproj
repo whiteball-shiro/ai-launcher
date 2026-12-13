@@ -6,6 +6,7 @@
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{8A4F2B1D-3C7E-4A91-9E5F-1234567890AB}</ProjectGuid>
     <OutputType>WinExe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Launcher.ico</ApplicationIcon>
     <RootNamespace>AILauncher</RootNamespace>
     <AssemblyName>AILauncher</AssemblyName>
@@ -42,7 +43,6 @@
     <Reference Include="System" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
-    <Reference Include="System.Management" />
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
@@ -65,11 +65,19 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Page Include="Views\DemoIcons.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Views\MainWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\EntryEditorDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ReplyDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -82,18 +90,34 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Models\AppEntry.cs" />
+    <Compile Include="Models\AppEntry.Visual.cs" />
+    <Compile Include="Models\WorkbenchSettings.cs" />
+    <Compile Include="Services\EntryRules.cs" />
+    <Compile Include="Services\HoverGate.cs" />
+    <Compile Include="Services\LayoutEngine.cs" />
+    <Compile Include="Services\HandoffService.cs" />
+    <Compile Include="Services\WindowTarget.cs" />
+    <Compile Include="Services\NativeWindow.cs" />
+    <Compile Include="Services\WindowSession.cs" />
+    <Compile Include="Views\MainWindow.Relay.cs" />
+    <Compile Include="Views\MainWindow.Layout.cs" />
+    <Compile Include="Views\MainWindow.Entries.cs" />
+    <Compile Include="Views\WorkbenchTheme.cs" />
     <Compile Include="Models\LauncherConfig.cs" />
     <Compile Include="Services\ConfigService.cs" />
     <Compile Include="Services\DialogCorners.cs" />
     <Compile Include="Services\TaskbarIdentity.cs" />
     <Compile Include="Services\ShellLauncher.cs" />
-    <Compile Include="Views\WindowMotion.cs" />
     <Compile Include="Views\MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Views\EntryEditorDialog.xaml.cs">
       <DependentUpon>EntryEditorDialog.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Views\ReplyDialog.xaml.cs">
+      <DependentUpon>ReplyDialog.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Views\SettingsDialog.xaml.cs">

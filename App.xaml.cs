@@ -5,8 +5,8 @@ using AILauncher.Views;
 
 [assembly: System.Reflection.AssemblyTitle("AI Launcher")]
 [assembly: System.Reflection.AssemblyProduct("AI Launcher")]
-[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.0.0")]
 
 namespace AILauncher
 {
@@ -19,10 +19,12 @@ namespace AILauncher
         private RegisteredWaitHandle _wakeRegistration;
         private bool _ownsInstance;
 
+        public static bool Demo { get; private set; }
         public static string ScreenshotOutputPath { get; private set; }
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            Demo = Array.Exists(e.Args, a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
             for (int i = 0; i < e.Args.Length - 1; i++)
             {
                 if (string.Equals(e.Args[i], "--screenshot", StringComparison.OrdinalIgnoreCase))
@@ -32,7 +34,7 @@ namespace AILauncher
                 }
             }
 
-            if (string.IsNullOrEmpty(ScreenshotOutputPath))
+            if (!Demo && string.IsNullOrEmpty(ScreenshotOutputPath))
             {
                 _wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName);
                 _instance = new Mutex(true, InstanceName, out _ownsInstance);
